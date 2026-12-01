@@ -1,0 +1,112 @@
+### Sample calls for the VS Code REST Client / Rider HTTP client.
+### Run the API first (dotnet run), then adjust the port below. Local dev has auth disabled.
+@host = https://localhost:7001
+
+### Health
+GET {{host}}/health
+
+### Chart of accounts (seeded in Development)
+GET {{host}}/api/accounts
+
+### 1. Create a product
+POST {{host}}/api/products
+Content-Type: application/json
+
+{
+  "sku": "PARA-500-10S",
+  "name": "Paracetamol 500mg (10 tablets)",
+  "hsnCode": "3004",
+  "schedule": null,
+  "gstRatePercent": 12,
+  "listPrice": 18.50
+}
+
+### 2. Onboard a partner (starts unapproved)
+POST {{host}}/api/partners
+Content-Type: application/json
+
+{
+  "name": "Sunrise Distributors Pvt Ltd",
+  "type": "Distributor",
+  "gstNumber": "27ABCDE1234F1Z5",
+  "drugLicenseNumber": "MH-WHL-123456",
+  "drugLicenseExpiry": "2028-03-31",
+  "email": "accounts@sunrise.example"
+}
+
+### 3. Compliance approves the partner (replace the id)
+POST {{host}}/api/partners/00000000-0000-0000-0000-000000000000/approve
+
+### 4. Create a sales order (replace partner and product ids)
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{
+  "partnerId": "00000000-0000-0000-0000-000000000000",
+  "direction": "Sale",
+  "orderDate": "2026-12-01",
+  "lines": [
+    {
+      "productId": "00000000-0000-0000-0000-000000000000",
+      "batchNumber": "B2611A",
+      "expiryDate": "2028-10-31",
+      "quantity": 1000,
+      "unitPrice": 18.50
+    }
+  ]
+}
+
+### 5. Move the order through the workflow (Submitted -> Approved -> Fulfilled -> Invoiced)
+POST {{host}}/api/orders/00000000-0000-0000-0000-000000000000/transition
+Content-Type: application/json
+
+{ "target": "Submitted" }
+
+### Upload a regulatory document (multipart form)
+POST {{host}}/api/documents
+Content-Type: multipart/form-data; boundary=X
+
+--X
+Content-Disposition: form-data; name="DocumentType"
+
+DrugLicense
+--X
+Content-Disposition: form-data; name="PartnerId"
+
+00000000-0000-0000-0000-000000000000
+--X
+Content-Disposition: form-data; name="File"; filename="licence.pdf"
+Content-Type: application/pdf
+
+< ./sample-licence.pdf
+--X--
+
+### Manual journal entry (balanced)
+POST {{host}}/api/journal-entries
+Content-Type: application/json
+
+{
+  "postingDate": "2026-12-01",
+  "description": "Opening bank balance",
+  "referenceType": "Manual",
+  "referenceId": "OB-001",
+  "lines": [
+    { "accountCode": "1000", "debit": 500000.00, "credit": 0, "narration": "Opening bank" },
+    { "accountCode": "3000", "debit": 0, "credit": 500000.00, "narration": "Owner's equity" }
+  ]
+}
+
+### Reverse a journal entry (replace id)
+POST {{host}}/api/journal-entries/00000000-0000-0000-0000-000000000000/reverse
+Content-Type: application/json
+
+{ "reason": "Posted to wrong accounts" }
+
+### Daily summary + trial balance
+GET {{host}}/api/reports/daily-summary?date=2026-12-01
+
+###
+GET {{host}}/api/reports/trial-balance
+
+### Audit trail for the day (from Blob Storage)
+GET {{host}}/api/audit-logs?date=2026-12-01&action=Ledger
